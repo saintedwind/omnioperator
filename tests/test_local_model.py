@@ -13,3 +13,21 @@ def test_local_adapter_does_not_connect_at_construction():
     adapter=LocalModelAdapter()
     assert adapter.token_count()==0
     assert adapter.responses==[]
+
+
+@pytest.mark.parametrize("wrapped", [False, True])
+def test_deeply_nested_model_response_falls_back_safely(wrapped):
+    nested = '{"action":"type","params":{"value":' + '[' * 10000 + '0' + ']' * 10000 + '}}'
+    raw = 'Model output: ' + nested if wrapped else nested
+    result = OpenAIVLMAdapter._parse(raw)
+    assert result['action'] == 'wait'
+    assert result['params'] == {}
+    assert result['done'] is False
+
+
+def test_valid_nested_action_params_are_preserved():
+    raw = '{"action":"type","params":{"text":"inspect","metadata":{"source":"user"}},"done":false}'
+    result = OpenAIVLMAdapter._parse(raw)
+    assert result['action'] == 'type'
+    assert result['params']['metadata'] == {'source': 'user'}
+    assert result['done'] is False
