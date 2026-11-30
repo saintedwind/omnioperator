@@ -90,13 +90,13 @@ class OpenAIVLMAdapter(BaseLLMAdapter):
                     "tokens": 0}
         try:
             data = json.loads(raw)
-        except json.JSONDecodeError:
+        except (json.JSONDecodeError, RecursionError):
             m = re.search(r"\{.*\}", raw, re.DOTALL)
             if not m:
                 return fallback
             try:
                 data = json.loads(m.group(0))
-            except json.JSONDecodeError:
+            except (json.JSONDecodeError, RecursionError):
                 return fallback
         if (not isinstance(data, dict) or "action" not in data
                 or not isinstance(data["action"], str)
