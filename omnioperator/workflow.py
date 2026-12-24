@@ -14,8 +14,14 @@ def analyze(raw):
     if len(raw) > 2_000_000:
         raise ValueError("dataset exceeds 2 MB limit")
     reader = csv.DictReader(io.StringIO(raw.decode("utf-8-sig")), delimiter=";")
-    if not {"Date", "Time", *FIELDS}.issubset(reader.fieldnames or []):
+    headers = reader.fieldnames or []
+    required = ("Date", "Time", *FIELDS)
+    if not set(required).issubset(headers):
         raise ValueError("unexpected dataset schema")
+    # The UCI file has two unnamed padding columns. Only required names must be unique.
+    for name in required:
+        if headers.count(name) > 1:
+            raise ValueError(f"duplicate required column: {name}")
     columns = {name: [] for name in FIELDS}
     missing = {name: 0 for name in FIELDS}
     rows = blank = 0
