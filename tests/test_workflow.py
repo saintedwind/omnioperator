@@ -30,3 +30,25 @@ def test_export_before_inspection_is_rejected(tmp_path):
 def test_only_fixed_capabilities_are_accepted(tmp_path,command):
     env=DatasetWorkspace('unused',tmp_path/'out','x')
     with pytest.raises(ValueError):env.type_text(command)
+
+@pytest.mark.parametrize("column", ["T", "Date", "Time"])
+def test_duplicate_required_header_is_rejected(column):
+    header, row = csv_bytes().splitlines()
+    extra = {"T": b"99", "Date": b"02/01/2020", "Time": b"13.00.00"}[column]
+    raw = header + b";" + column.encode() + b"\n" + row + b";" + extra
+    with pytest.raises(ValueError, match="duplicate required column"):
+        analyze(raw)
+
+
+def test_empty_trailing_columns_preserve_uci_layout():
+    raw = b"\n".join(line + b";;" for line in csv_bytes().splitlines())
+    assert analyze(raw)["columns"] == analyze(csv_bytes())["columns"]
+
+
+def test_download_manifest_pins_archive_and_csv():
+    from pathlib import Path
+
+    path = Path(__file__).parents[1] / "data" / "manifest.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    for key in ("archive_sha256", "sha256"):
+        assert len(bytes.fromhex(manifest[key])) == hashlib.sha256().digest_size
